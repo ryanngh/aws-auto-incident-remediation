@@ -1,0 +1,38 @@
+# AWS credentials & private keys (QUAN TRỌNG - quy định AWS Learner Lab)
+*.pem
+*.ppk
+*.key
+.aws/
+credentials
+config
+*credentials*.csv
+*accessKeys*.csv
+
+# Environment & secrets
+.env
+.env.*
+*.secret
+
+# Terraform / IaC local state & variables
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+
+# Python / Node / Scripts cache
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+
+# Logs & temporary files
+*.log
+*.tmp
+
+# OS & Editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
