@@ -3,8 +3,8 @@
 *.ppk
 *.key
 .aws/
-credentials
-config
+.aws/credentials
+.aws/config
 *credentials*.csv
 *accessKeys*.csv
 
