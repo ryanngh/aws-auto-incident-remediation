@@ -1,0 +1,10 @@
+{
+  "source": ["aws.cloudwatch"],
+  "detail-type": ["CloudWatch Alarm State Change"],
+  "detail": {
+    "alarmName": ["alarm-high-cpu"],
+    "state": {
+      "value": ["ALARM"]
+    }
+  }
+}
