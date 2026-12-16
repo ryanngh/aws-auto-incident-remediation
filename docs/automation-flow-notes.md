@@ -163,7 +163,7 @@ Thay vì dùng `aws:runCommand`, bước xử lý chính của `reboot-ec2` gọ
 - **Tên Topic thống nhất theo sơ đồ:** `remediation-alerts` (Region: `us-east-1`).
 - **Subscriptions:** Thêm email của **cả SV1 và SV2** với protocol `Email`; cả hai phải mở hộp thư (kiểm tra cả Spam) và bấm **Confirm subscription** để trạng thái chuyển sang `Confirmed`.
 - **Quản lý Tag & Chi phí:**
-  - Gắn đầy đủ Tag: `Project=aws-auto-incident-remediation`, `Owner=24110327-LeThiHongThao`, `Environment=dev`.
+  - Gắn đầy đủ Tag: `Project=aws-auto-incident-remediation`, `Owner=24110327-LeThiHongThao`.
   - SNS nằm trong AWS Free Tier (1.000 email/tháng miễn phí) và không tốn phí khi ở trạng thái chờ, nên giữ lại Topic sau Tuần 1 để dùng tiếp cho Tuần 2.
 
 ---
@@ -175,7 +175,7 @@ Theo quy định Learner Lab, nhóm **không được phép tạo IAM User, Grou
 - **EventBridge Rule:** Dùng `LabRole` (quyền `ssm:StartAutomationExecution` và `iam:PassRole`) để kích hoạt SSM Automation.
 - **SSM Automation (`AutomationAssumeRole`):** Assume `LabRole` để gọi `ssm:SendCommand` (Run Command), `ec2:RebootInstances` (Control Plane API) và `sns:Publish` (gửi email thông báo).
 
-### Kết quả kiểm tra thực tế trên IAM Consol
+### Kết quả kiểm tra thực tế trên IAM Console
 
 - **ARN của `LabRole`:** `arn:aws:iam::452263576120:role/LabRole`
 - **Trust relationships (`sts:AssumeRole`):** Đã kiểm tra có đầy đủ các service cần dùng cho đồ án:
