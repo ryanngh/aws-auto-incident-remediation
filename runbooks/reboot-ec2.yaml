@@ -1,0 +1,43 @@
+schemaVersion: "0.3"
+description: "Auto-remediate sustained high CPU on EC2 via EC2 Control Plane API (RebootInstances) and notify result via SNS"
+assumeRole: "{{ AutomationAssumeRole }}"
+parameters:
+  InstanceId:
+    type: String
+    description: "EC2 Instance ID experiencing high CPU utilization"
+  AutomationAssumeRole:
+    type: String
+    description: "ARN of LabRole assumed by SSM Automation"
+  SNSTopicArn:
+    type: String
+    description: "ARN of SNS Topic remediation-alerts"
+
+mainSteps:
+  - name: RebootEC2Instance
+    action: "aws:executeAwsApi"
+    onFailure: "step:NotifyFailure"
+    inputs:
+      Service: ec2
+      Api: RebootInstances
+      InstanceIds:
+        - "{{ InstanceId }}"
+
+  - name: NotifySuccess
+    action: "aws:executeAwsApi"
+    isEnd: true
+    inputs:
+      Service: sns
+      Api: Publish
+      TopicArn: "{{ SNSTopicArn }}"
+      Subject: "[Auto-Remediation][SUCCESS] reboot-ec2 on {{ InstanceId }}"
+      Message: "SSM Automation runbook 'reboot-ec2' succeeded on EC2 {{ InstanceId }}. RebootInstances API call was executed via EC2 Control Plane."
+
+  - name: NotifyFailure
+    action: "aws:executeAwsApi"
+    isEnd: true
+    inputs:
+      Service: sns
+      Api: Publish
+      TopicArn: "{{ SNSTopicArn }}"
+      Subject: "[Auto-Remediation][FAILED] reboot-ec2 on {{ InstanceId }}"
+      Message: "SSM Automation runbook 'reboot-ec2' FAILED on EC2 {{ InstanceId }}. Please inspect SSM Automation execution details and CloudTrail Event History."
