@@ -1,0 +1,56 @@
+schemaVersion: "0.3"
+description: "Auto-remediate dead nginx service via SSM Run Command and notify result via SNS"
+assumeRole: "{{ AutomationAssumeRole }}"
+parameters:
+  InstanceId:
+    type: String
+    description: "EC2 Instance ID experiencing dead nginx service"
+  AutomationAssumeRole:
+    type: String
+    description: "ARN of LabRole assumed by SSM Automation"
+  SNSTopicArn:
+    type: String
+    description: "ARN of SNS Topic remediation-alerts"
+  OutputS3BucketName:
+    type: String
+    description: "S3 bucket name storing SSM Run Command stdout/stderr logs"
+
+mainSteps:
+  - name: RestartNginx
+    action: "aws:runCommand"
+    onFailure: "step:NotifyFailure"
+    inputs:
+      DocumentName: "AWS-RunShellScript"
+      InstanceIds:
+        - "{{ InstanceId }}"
+      OutputS3BucketName: "{{ OutputS3BucketName }}"
+      OutputS3KeyPrefix: "ssm-logs/restart-service"
+      Parameters:
+        commands:
+          - "echo '=== [BEFORE] Nginx status ==='"
+          - "sudo systemctl status nginx --no-pager || true"
+          - "sudo systemctl restart nginx"
+          - "sleep 2"
+          - "sudo systemctl is-active nginx"
+          - "curl -sfI http://localhost"
+          - "echo '=== [AFTER] Nginx restarted and healthy ==='"
+
+  - name: NotifySuccess
+    action: "aws:executeAwsApi"
+    isEnd: true
+    inputs:
+      Service: sns
+      Api: Publish
+      TopicArn: "{{ SNSTopicArn }}"
+      Subject: "[Auto-Remediation][SUCCESS] restart-service on {{ InstanceId }}"
+      Message: "SSM Automation runbook 'restart-service' succeeded on EC2 {{ InstanceId }}. Nginx has been restarted and verified active (HTTP 200). Execution logs: s3://{{ OutputS3BucketName }}/ssm-logs/restart-service/"
+
+  - name: NotifyFailure
+    action: "aws:executeAwsApi"
+    isEnd: true
+    inputs:
+      Service: sns
+      Api: Publish
+      TopicArn: "{{ SNSTopicArn }}"
+      Subject: "[Auto-Remediation][FAILED] restart-service on {{ InstanceId }}"
+      Message: "SSM Automation runbook 'restart-service' FAILED on EC2 {{ InstanceId }}. Please inspect SSM Automation execution details and logs in s3://{{ OutputS3BucketName }}/ssm-logs/restart-service/."

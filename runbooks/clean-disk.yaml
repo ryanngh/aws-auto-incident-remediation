@@ -1,0 +1,56 @@
+schemaVersion: "0.3"
+description: "Auto-remediate high disk usage on EC2 via SSM Run Command and notify result via SNS"
+assumeRole: "{{ AutomationAssumeRole }}"
+parameters:
+  InstanceId:
+    type: String
+    description: "EC2 Instance ID experiencing high disk usage"
+  AutomationAssumeRole:
+    type: String
+    description: "ARN of LabRole assumed by SSM Automation"
+  SNSTopicArn:
+    type: String
+    description: "ARN of SNS Topic remediation-alerts"
+  OutputS3BucketName:
+    type: String
+    description: "S3 bucket name storing SSM Run Command stdout/stderr logs"
+
+mainSteps:
+  - name: CleanDiskSpace
+    action: "aws:runCommand"
+    onFailure: "step:NotifyFailure"
+    inputs:
+      DocumentName: "AWS-RunShellScript"
+      InstanceIds:
+        - "{{ InstanceId }}"
+      OutputS3BucketName: "{{ OutputS3BucketName }}"
+      OutputS3KeyPrefix: "ssm-logs/clean-disk"
+      Parameters:
+        commands:
+          - "echo '=== [BEFORE] Disk usage ==='"
+          - "df -h /"
+          - "sudo rm -f /tmp/disk-fill-*.bin /var/log/test-fill-*.log"
+          - "sudo dnf clean all"
+          - "sudo journalctl --vacuum-size=50M"
+          - "echo '=== [AFTER] Disk usage ==='"
+          - "df -h /"
+
+  - name: NotifySuccess
+    action: "aws:executeAwsApi"
+    isEnd: true
+    inputs:
+      Service: sns
+      Api: Publish
+      TopicArn: "{{ SNSTopicArn }}"
+      Subject: "[Auto-Remediation][SUCCESS] clean-disk on {{ InstanceId }}"
+      Message: "SSM Automation runbook 'clean-disk' succeeded on EC2 {{ InstanceId }}. Temporary fill files, dnf cache, and old journal logs were cleaned. Execution logs: s3://{{ OutputS3BucketName }}/ssm-logs/clean-disk/"
+
+  - name: NotifyFailure
+    action: "aws:executeAwsApi"
+    isEnd: true
+    inputs:
+      Service: sns
+      Api: Publish
+      TopicArn: "{{ SNSTopicArn }}"
+      Subject: "[Auto-Remediation][FAILED] clean-disk on {{ InstanceId }}"
+      Message: "SSM Automation runbook 'clean-disk' FAILED on EC2 {{ InstanceId }}. Please inspect SSM Automation execution details and logs in s3://{{ OutputS3BucketName }}/ssm-logs/clean-disk/."
