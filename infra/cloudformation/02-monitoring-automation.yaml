@@ -6,30 +6,37 @@ Description: >
   (AutoRemediation-Dashboard).
 
 Parameters:
+  CoreStackName:
+    Type: String
+    Default: "auto-remediation-core"
+    Description: >
+      Name of Stack 1 (auto-remediation-core) exporting ${CoreStackName}-InstanceId,
+      ${CoreStackName}-SNSTopicArn, ${CoreStackName}-OutputS3BucketName, and
+      ${CoreStackName}-LogGroupName.
   InstanceId:
     Type: String
     Default: ""
     Description: >
-      Optional override for EC2 Instance ID. Leave empty to import 'InstanceId'
+      Optional override for EC2 Instance ID. Leave empty to import '${CoreStackName}-InstanceId'
       exported by Stack 1 (auto-remediation-core).
   SNSTopicArn:
     Type: String
     Default: ""
     Description: >
-      Optional override for SNS Topic ARN. Leave empty to import 'SNSTopicArn'
+      Optional override for SNS Topic ARN. Leave empty to import '${CoreStackName}-SNSTopicArn'
       exported by Stack 1 (auto-remediation-core).
   OutputS3BucketName:
     Type: String
     Default: ""
     Description: >
       Optional override for S3 output bucket name. Leave empty to import
-      'OutputS3BucketName' exported by Stack 1 (auto-remediation-core).
+      '${CoreStackName}-OutputS3BucketName' exported by Stack 1 (auto-remediation-core).
   LogGroupName:
     Type: String
     Default: ""
     Description: >
       Optional override for CloudWatch Log Group name. Leave empty to import
-      'LogGroupName' exported by Stack 1 (auto-remediation-core).
+      '${CoreStackName}-LogGroupName' exported by Stack 1 (auto-remediation-core).
   ProjectTag:
     Type: String
     Default: "aws-auto-incident-remediation"
@@ -249,7 +256,11 @@ Resources:
       MetricName: procstat_lookup_pid_count
       Dimensions:
         - Name: InstanceId
-          Value: !If [HasInstanceId, !Ref InstanceId, !ImportValue InstanceId]
+          Value:
+            Fn::If:
+              - HasInstanceId
+              - !Ref InstanceId
+              - Fn::ImportValue: !Sub "${CoreStackName}-InstanceId"
       Statistic: Minimum
       Period: 60
       EvaluationPeriods: 1
@@ -257,7 +268,10 @@ Resources:
       ComparisonOperator: LessThanThreshold
       TreatMissingData: breaching
       AlarmActions:
-        - !If [HasSNSTopicArn, !Ref SNSTopicArn, !ImportValue SNSTopicArn]
+        - Fn::If:
+            - HasSNSTopicArn
+            - !Ref SNSTopicArn
+            - Fn::ImportValue: !Sub "${CoreStackName}-SNSTopicArn"
       Tags:
         - Key: Project
           Value: !Ref ProjectTag
@@ -273,7 +287,11 @@ Resources:
       MetricName: disk_used_percent
       Dimensions:
         - Name: InstanceId
-          Value: !If [HasInstanceId, !Ref InstanceId, !ImportValue InstanceId]
+          Value:
+            Fn::If:
+              - HasInstanceId
+              - !Ref InstanceId
+              - Fn::ImportValue: !Sub "${CoreStackName}-InstanceId"
       Statistic: Average
       Period: 60
       EvaluationPeriods: 1
@@ -281,7 +299,10 @@ Resources:
       ComparisonOperator: GreaterThanThreshold
       TreatMissingData: notBreaching
       AlarmActions:
-        - !If [HasSNSTopicArn, !Ref SNSTopicArn, !ImportValue SNSTopicArn]
+        - Fn::If:
+            - HasSNSTopicArn
+            - !Ref SNSTopicArn
+            - Fn::ImportValue: !Sub "${CoreStackName}-SNSTopicArn"
       Tags:
         - Key: Project
           Value: !Ref ProjectTag
@@ -297,7 +318,11 @@ Resources:
       MetricName: CPUUtilization
       Dimensions:
         - Name: InstanceId
-          Value: !If [HasInstanceId, !Ref InstanceId, !ImportValue InstanceId]
+          Value:
+            Fn::If:
+              - HasInstanceId
+              - !Ref InstanceId
+              - Fn::ImportValue: !Sub "${CoreStackName}-InstanceId"
       Statistic: Average
       Period: 60
       EvaluationPeriods: 2
@@ -305,7 +330,10 @@ Resources:
       ComparisonOperator: GreaterThanThreshold
       TreatMissingData: notBreaching
       AlarmActions:
-        - !If [HasSNSTopicArn, !Ref SNSTopicArn, !ImportValue SNSTopicArn]
+        - Fn::If:
+            - HasSNSTopicArn
+            - !Ref SNSTopicArn
+            - Fn::ImportValue: !Sub "${CoreStackName}-SNSTopicArn"
       Tags:
         - Key: Project
           Value: !Ref ProjectTag
@@ -341,9 +369,21 @@ Resources:
           RoleArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
           Input: !Sub
             - '{"InstanceId":["${TargetInstanceId}"],"AutomationAssumeRole":["arn:aws:iam::${AWS::AccountId}:role/LabRole"],"SNSTopicArn":["${TargetSNSTopicArn}"],"OutputS3BucketName":["${TargetBucketName}"]}'
-            - TargetInstanceId: !If [HasInstanceId, !Ref InstanceId, !ImportValue InstanceId]
-              TargetSNSTopicArn: !If [HasSNSTopicArn, !Ref SNSTopicArn, !ImportValue SNSTopicArn]
-              TargetBucketName: !If [HasOutputS3BucketName, !Ref OutputS3BucketName, !ImportValue OutputS3BucketName]
+            - TargetInstanceId:
+                Fn::If:
+                  - HasInstanceId
+                  - !Ref InstanceId
+                  - Fn::ImportValue: !Sub "${CoreStackName}-InstanceId"
+              TargetSNSTopicArn:
+                Fn::If:
+                  - HasSNSTopicArn
+                  - !Ref SNSTopicArn
+                  - Fn::ImportValue: !Sub "${CoreStackName}-SNSTopicArn"
+              TargetBucketName:
+                Fn::If:
+                  - HasOutputS3BucketName
+                  - !Ref OutputS3BucketName
+                  - Fn::ImportValue: !Sub "${CoreStackName}-OutputS3BucketName"
 
   RuleAlarmHighDisk:
     Type: AWS::Events::Rule
@@ -371,9 +411,21 @@ Resources:
           RoleArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
           Input: !Sub
             - '{"InstanceId":["${TargetInstanceId}"],"AutomationAssumeRole":["arn:aws:iam::${AWS::AccountId}:role/LabRole"],"SNSTopicArn":["${TargetSNSTopicArn}"],"OutputS3BucketName":["${TargetBucketName}"]}'
-            - TargetInstanceId: !If [HasInstanceId, !Ref InstanceId, !ImportValue InstanceId]
-              TargetSNSTopicArn: !If [HasSNSTopicArn, !Ref SNSTopicArn, !ImportValue SNSTopicArn]
-              TargetBucketName: !If [HasOutputS3BucketName, !Ref OutputS3BucketName, !ImportValue OutputS3BucketName]
+            - TargetInstanceId:
+                Fn::If:
+                  - HasInstanceId
+                  - !Ref InstanceId
+                  - Fn::ImportValue: !Sub "${CoreStackName}-InstanceId"
+              TargetSNSTopicArn:
+                Fn::If:
+                  - HasSNSTopicArn
+                  - !Ref SNSTopicArn
+                  - Fn::ImportValue: !Sub "${CoreStackName}-SNSTopicArn"
+              TargetBucketName:
+                Fn::If:
+                  - HasOutputS3BucketName
+                  - !Ref OutputS3BucketName
+                  - Fn::ImportValue: !Sub "${CoreStackName}-OutputS3BucketName"
 
   RuleAlarmHighCPU:
     Type: AWS::Events::Rule
@@ -401,8 +453,16 @@ Resources:
           RoleArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
           Input: !Sub
             - '{"InstanceId":["${TargetInstanceId}"],"AutomationAssumeRole":["arn:aws:iam::${AWS::AccountId}:role/LabRole"],"SNSTopicArn":["${TargetSNSTopicArn}"]}'
-            - TargetInstanceId: !If [HasInstanceId, !Ref InstanceId, !ImportValue InstanceId]
-              TargetSNSTopicArn: !If [HasSNSTopicArn, !Ref SNSTopicArn, !ImportValue SNSTopicArn]
+            - TargetInstanceId:
+                Fn::If:
+                  - HasInstanceId
+                  - !Ref InstanceId
+                  - Fn::ImportValue: !Sub "${CoreStackName}-InstanceId"
+              TargetSNSTopicArn:
+                Fn::If:
+                  - HasSNSTopicArn
+                  - !Ref SNSTopicArn
+                  - Fn::ImportValue: !Sub "${CoreStackName}-SNSTopicArn"
 
   # ============================================================================
   # 4. CloudWatch Metric Filter (HTTP 5xx from nginx access logs)
@@ -411,8 +471,12 @@ Resources:
     Type: AWS::Logs::MetricFilter
     Properties:
       FilterName: nginx-5xx-count
-      LogGroupName: !If [HasLogGroupName, !Ref LogGroupName, !ImportValue LogGroupName]
-      FilterPattern: '[ip, dash, user, date, tz, request, status_code=5*, bytes, ...]'
+      LogGroupName:
+        Fn::If:
+          - HasLogGroupName
+          - !Ref LogGroupName
+          - Fn::ImportValue: !Sub "${CoreStackName}-LogGroupName"
+      FilterPattern: '[ip, dash="-", user, date, tz, request, status_code=5*, bytes, ...]'
       MetricTransformations:
         - MetricNamespace: AutoRemediation/Nginx
           MetricName: Nginx5xxCount
@@ -590,8 +654,16 @@ Resources:
               }
             ]
           }
-        - TargetInstanceId: !If [HasInstanceId, !Ref InstanceId, !ImportValue InstanceId]
-          TargetLogGroupName: !If [HasLogGroupName, !Ref LogGroupName, !ImportValue LogGroupName]
+        - TargetInstanceId:
+            Fn::If:
+              - HasInstanceId
+              - !Ref InstanceId
+              - Fn::ImportValue: !Sub "${CoreStackName}-InstanceId"
+          TargetLogGroupName:
+            Fn::If:
+              - HasLogGroupName
+              - !Ref LogGroupName
+              - Fn::ImportValue: !Sub "${CoreStackName}-LogGroupName"
 
 Outputs:
   DashboardName:
