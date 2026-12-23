@@ -1,0 +1,614 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Stack 2 (auto-remediation-monitoring): SSM Automation Runbooks (restart-service,
+  clean-disk, reboot-ec2), CloudWatch Alarms, EventBridge Rules (using LabRole),
+  CloudWatch Metric Filter (nginx-5xx-count), and CloudWatch Dashboard
+  (AutoRemediation-Dashboard).
+
+Parameters:
+  InstanceId:
+    Type: String
+    Default: ""
+    Description: >
+      Optional override for EC2 Instance ID. Leave empty to import 'InstanceId'
+      exported by Stack 1 (auto-remediation-core).
+  SNSTopicArn:
+    Type: String
+    Default: ""
+    Description: >
+      Optional override for SNS Topic ARN. Leave empty to import 'SNSTopicArn'
+      exported by Stack 1 (auto-remediation-core).
+  OutputS3BucketName:
+    Type: String
+    Default: ""
+    Description: >
+      Optional override for S3 output bucket name. Leave empty to import
+      'OutputS3BucketName' exported by Stack 1 (auto-remediation-core).
+  LogGroupName:
+    Type: String
+    Default: ""
+    Description: >
+      Optional override for CloudWatch Log Group name. Leave empty to import
+      'LogGroupName' exported by Stack 1 (auto-remediation-core).
+  ProjectTag:
+    Type: String
+    Default: "aws-auto-incident-remediation"
+    Description: "Standard Project tag value"
+  OwnerTag:
+    Type: String
+    Default: "24110327-LeThiHongThao"
+    Description: "Standard Owner tag value (MSSV-HoTen)"
+
+Conditions:
+  HasInstanceId: !Not [!Equals [!Ref InstanceId, ""]]
+  HasSNSTopicArn: !Not [!Equals [!Ref SNSTopicArn, ""]]
+  HasOutputS3BucketName: !Not [!Equals [!Ref OutputS3BucketName, ""]]
+  HasLogGroupName: !Not [!Equals [!Ref LogGroupName, ""]]
+
+Resources:
+  # ============================================================================
+  # 1. Three SSM Automation Runbooks (schemaVersion 0.3)
+  # ============================================================================
+  RestartServiceDocument:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: restart-service
+      DocumentType: Automation
+      DocumentFormat: YAML
+      UpdateMethod: NewVersion
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+      Content:
+        schemaVersion: "0.3"
+        description: "Auto-remediate dead nginx service via SSM Run Command and notify result via SNS"
+        assumeRole: "{{ AutomationAssumeRole }}"
+        parameters:
+          InstanceId:
+            type: String
+            description: "EC2 Instance ID experiencing dead nginx service"
+          AutomationAssumeRole:
+            type: String
+            description: "ARN of LabRole assumed by SSM Automation"
+          SNSTopicArn:
+            type: String
+            description: "ARN of SNS Topic remediation-alerts"
+          OutputS3BucketName:
+            type: String
+            description: "S3 bucket name storing SSM Run Command stdout/stderr logs"
+        mainSteps:
+          - name: RestartNginx
+            action: "aws:runCommand"
+            onFailure: "step:NotifyFailure"
+            inputs:
+              DocumentName: "AWS-RunShellScript"
+              InstanceIds:
+                - "{{ InstanceId }}"
+              OutputS3BucketName: "{{ OutputS3BucketName }}"
+              OutputS3KeyPrefix: "ssm-logs/restart-service"
+              Parameters:
+                commands:
+                  - "echo '=== [BEFORE] Nginx status ==='"
+                  - "sudo systemctl status nginx --no-pager || true"
+                  - "sudo systemctl restart nginx"
+                  - "sleep 2"
+                  - "sudo systemctl is-active nginx"
+                  - "curl -sfI http://localhost"
+                  - "echo '=== [AFTER] Nginx restarted and healthy ==='"
+          - name: NotifySuccess
+            action: "aws:executeAwsApi"
+            isEnd: true
+            inputs:
+              Service: sns
+              Api: Publish
+              TopicArn: "{{ SNSTopicArn }}"
+              Subject: "[Auto-Remediation][SUCCESS] restart-service on {{ InstanceId }}"
+              Message: "SSM Automation runbook 'restart-service' succeeded on EC2 {{ InstanceId }}. Nginx has been restarted and verified active (HTTP 200). Execution logs: s3://{{ OutputS3BucketName }}/ssm-logs/restart-service/"
+          - name: NotifyFailure
+            action: "aws:executeAwsApi"
+            isEnd: true
+            inputs:
+              Service: sns
+              Api: Publish
+              TopicArn: "{{ SNSTopicArn }}"
+              Subject: "[Auto-Remediation][FAILED] restart-service on {{ InstanceId }}"
+              Message: "SSM Automation runbook 'restart-service' FAILED on EC2 {{ InstanceId }}. Please inspect SSM Automation execution details and logs in s3://{{ OutputS3BucketName }}/ssm-logs/restart-service/."
+
+  CleanDiskDocument:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: clean-disk
+      DocumentType: Automation
+      DocumentFormat: YAML
+      UpdateMethod: NewVersion
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+      Content:
+        schemaVersion: "0.3"
+        description: "Auto-remediate high disk usage on EC2 via SSM Run Command and notify result via SNS"
+        assumeRole: "{{ AutomationAssumeRole }}"
+        parameters:
+          InstanceId:
+            type: String
+            description: "EC2 Instance ID experiencing high disk usage"
+          AutomationAssumeRole:
+            type: String
+            description: "ARN of LabRole assumed by SSM Automation"
+          SNSTopicArn:
+            type: String
+            description: "ARN of SNS Topic remediation-alerts"
+          OutputS3BucketName:
+            type: String
+            description: "S3 bucket name storing SSM Run Command stdout/stderr logs"
+        mainSteps:
+          - name: CleanDiskSpace
+            action: "aws:runCommand"
+            onFailure: "step:NotifyFailure"
+            inputs:
+              DocumentName: "AWS-RunShellScript"
+              InstanceIds:
+                - "{{ InstanceId }}"
+              OutputS3BucketName: "{{ OutputS3BucketName }}"
+              OutputS3KeyPrefix: "ssm-logs/clean-disk"
+              Parameters:
+                commands:
+                  - "echo '=== [BEFORE] Disk usage ==='"
+                  - "df -h /"
+                  - "sudo rm -f /tmp/disk-fill-*.bin /var/log/test-fill-*.log"
+                  - "sudo dnf clean all"
+                  - "sudo journalctl --vacuum-size=50M"
+                  - "echo '=== [AFTER] Disk usage ==='"
+                  - "df -h /"
+          - name: NotifySuccess
+            action: "aws:executeAwsApi"
+            isEnd: true
+            inputs:
+              Service: sns
+              Api: Publish
+              TopicArn: "{{ SNSTopicArn }}"
+              Subject: "[Auto-Remediation][SUCCESS] clean-disk on {{ InstanceId }}"
+              Message: "SSM Automation runbook 'clean-disk' succeeded on EC2 {{ InstanceId }}. Temporary fill files, dnf cache, and old journal logs were cleaned. Execution logs: s3://{{ OutputS3BucketName }}/ssm-logs/clean-disk/"
+          - name: NotifyFailure
+            action: "aws:executeAwsApi"
+            isEnd: true
+            inputs:
+              Service: sns
+              Api: Publish
+              TopicArn: "{{ SNSTopicArn }}"
+              Subject: "[Auto-Remediation][FAILED] clean-disk on {{ InstanceId }}"
+              Message: "SSM Automation runbook 'clean-disk' FAILED on EC2 {{ InstanceId }}. Please inspect SSM Automation execution details and logs in s3://{{ OutputS3BucketName }}/ssm-logs/clean-disk/."
+
+  RebootEC2Document:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: reboot-ec2
+      DocumentType: Automation
+      DocumentFormat: YAML
+      UpdateMethod: NewVersion
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+      Content:
+        schemaVersion: "0.3"
+        description: "Auto-remediate sustained high CPU on EC2 via EC2 Control Plane API (RebootInstances) and notify result via SNS"
+        assumeRole: "{{ AutomationAssumeRole }}"
+        parameters:
+          InstanceId:
+            type: String
+            description: "EC2 Instance ID experiencing high CPU utilization"
+          AutomationAssumeRole:
+            type: String
+            description: "ARN of LabRole assumed by SSM Automation"
+          SNSTopicArn:
+            type: String
+            description: "ARN of SNS Topic remediation-alerts"
+        mainSteps:
+          - name: RebootEC2Instance
+            action: "aws:executeAwsApi"
+            onFailure: "step:NotifyFailure"
+            inputs:
+              Service: ec2
+              Api: RebootInstances
+              InstanceIds:
+                - "{{ InstanceId }}"
+          - name: NotifySuccess
+            action: "aws:executeAwsApi"
+            isEnd: true
+            inputs:
+              Service: sns
+              Api: Publish
+              TopicArn: "{{ SNSTopicArn }}"
+              Subject: "[Auto-Remediation][SUCCESS] reboot-ec2 on {{ InstanceId }}"
+              Message: "SSM Automation runbook 'reboot-ec2' succeeded on EC2 {{ InstanceId }}. RebootInstances API call was executed via EC2 Control Plane."
+          - name: NotifyFailure
+            action: "aws:executeAwsApi"
+            isEnd: true
+            inputs:
+              Service: sns
+              Api: Publish
+              TopicArn: "{{ SNSTopicArn }}"
+              Subject: "[Auto-Remediation][FAILED] reboot-ec2 on {{ InstanceId }}"
+              Message: "SSM Automation runbook 'reboot-ec2' FAILED on EC2 {{ InstanceId }}. Please inspect SSM Automation execution details and CloudTrail Event History."
+
+  # ============================================================================
+  # 2. Three CloudWatch Alarms
+  # ============================================================================
+  AlarmNginxDown:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: alarm-nginx-down
+      AlarmDescription: "Detect nginx service down (procstat_lookup_pid_count < 1 for 1 minute)"
+      Namespace: CWAgent
+      MetricName: procstat_lookup_pid_count
+      Dimensions:
+        - Name: InstanceId
+          Value: !If [HasInstanceId, !Ref InstanceId, !ImportValue InstanceId]
+      Statistic: Minimum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions:
+        - !If [HasSNSTopicArn, !Ref SNSTopicArn, !ImportValue SNSTopicArn]
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+
+  AlarmHighDisk:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: alarm-high-disk
+      AlarmDescription: "Detect root filesystem disk usage > 80% for 1 minute"
+      Namespace: CWAgent
+      MetricName: disk_used_percent
+      Dimensions:
+        - Name: InstanceId
+          Value: !If [HasInstanceId, !Ref InstanceId, !ImportValue InstanceId]
+      Statistic: Average
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 80
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !If [HasSNSTopicArn, !Ref SNSTopicArn, !ImportValue SNSTopicArn]
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+
+  AlarmHighCPU:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: alarm-high-cpu
+      AlarmDescription: "Detect sustained EC2 CPU utilization > 80% for 2 consecutive minutes"
+      Namespace: AWS/EC2
+      MetricName: CPUUtilization
+      Dimensions:
+        - Name: InstanceId
+          Value: !If [HasInstanceId, !Ref InstanceId, !ImportValue InstanceId]
+      Statistic: Average
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 80
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !If [HasSNSTopicArn, !Ref SNSTopicArn, !ImportValue SNSTopicArn]
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+
+  # ============================================================================
+  # 3. Three EventBridge Rules (CloudWatch Alarm -> SSM Automation via LabRole)
+  # ============================================================================
+  RuleAlarmNginxDown:
+    Type: AWS::Events::Rule
+    DependsOn:
+      - RestartServiceDocument
+      - AlarmNginxDown
+    Properties:
+      Name: rule-alarm-nginx-down
+      Description: "Trigger SSM Automation restart-service when alarm-nginx-down enters ALARM state"
+      State: ENABLED
+      EventPattern:
+        source:
+          - aws.cloudwatch
+        detail-type:
+          - CloudWatch Alarm State Change
+        detail:
+          alarmName:
+            - alarm-nginx-down
+          state:
+            value:
+              - ALARM
+      Targets:
+        - Id: TargetRestartService
+          Arn: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:automation-definition/${RestartServiceDocument}:$DEFAULT"
+          RoleArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
+          Input: !Sub
+            - '{"InstanceId":["${TargetInstanceId}"],"AutomationAssumeRole":["arn:aws:iam::${AWS::AccountId}:role/LabRole"],"SNSTopicArn":["${TargetSNSTopicArn}"],"OutputS3BucketName":["${TargetBucketName}"]}'
+            - TargetInstanceId: !If [HasInstanceId, !Ref InstanceId, !ImportValue InstanceId]
+              TargetSNSTopicArn: !If [HasSNSTopicArn, !Ref SNSTopicArn, !ImportValue SNSTopicArn]
+              TargetBucketName: !If [HasOutputS3BucketName, !Ref OutputS3BucketName, !ImportValue OutputS3BucketName]
+
+  RuleAlarmHighDisk:
+    Type: AWS::Events::Rule
+    DependsOn:
+      - CleanDiskDocument
+      - AlarmHighDisk
+    Properties:
+      Name: rule-alarm-high-disk
+      Description: "Trigger SSM Automation clean-disk when alarm-high-disk enters ALARM state"
+      State: ENABLED
+      EventPattern:
+        source:
+          - aws.cloudwatch
+        detail-type:
+          - CloudWatch Alarm State Change
+        detail:
+          alarmName:
+            - alarm-high-disk
+          state:
+            value:
+              - ALARM
+      Targets:
+        - Id: TargetCleanDisk
+          Arn: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:automation-definition/${CleanDiskDocument}:$DEFAULT"
+          RoleArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
+          Input: !Sub
+            - '{"InstanceId":["${TargetInstanceId}"],"AutomationAssumeRole":["arn:aws:iam::${AWS::AccountId}:role/LabRole"],"SNSTopicArn":["${TargetSNSTopicArn}"],"OutputS3BucketName":["${TargetBucketName}"]}'
+            - TargetInstanceId: !If [HasInstanceId, !Ref InstanceId, !ImportValue InstanceId]
+              TargetSNSTopicArn: !If [HasSNSTopicArn, !Ref SNSTopicArn, !ImportValue SNSTopicArn]
+              TargetBucketName: !If [HasOutputS3BucketName, !Ref OutputS3BucketName, !ImportValue OutputS3BucketName]
+
+  RuleAlarmHighCPU:
+    Type: AWS::Events::Rule
+    DependsOn:
+      - RebootEC2Document
+      - AlarmHighCPU
+    Properties:
+      Name: rule-alarm-high-cpu
+      Description: "Trigger SSM Automation reboot-ec2 when alarm-high-cpu enters ALARM state"
+      State: ENABLED
+      EventPattern:
+        source:
+          - aws.cloudwatch
+        detail-type:
+          - CloudWatch Alarm State Change
+        detail:
+          alarmName:
+            - alarm-high-cpu
+          state:
+            value:
+              - ALARM
+      Targets:
+        - Id: TargetRebootEC2
+          Arn: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:automation-definition/${RebootEC2Document}:$DEFAULT"
+          RoleArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
+          Input: !Sub
+            - '{"InstanceId":["${TargetInstanceId}"],"AutomationAssumeRole":["arn:aws:iam::${AWS::AccountId}:role/LabRole"],"SNSTopicArn":["${TargetSNSTopicArn}"]}'
+            - TargetInstanceId: !If [HasInstanceId, !Ref InstanceId, !ImportValue InstanceId]
+              TargetSNSTopicArn: !If [HasSNSTopicArn, !Ref SNSTopicArn, !ImportValue SNSTopicArn]
+
+  # ============================================================================
+  # 4. CloudWatch Metric Filter (HTTP 5xx from nginx access logs)
+  # ============================================================================
+  Nginx5xxMetricFilter:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      FilterName: nginx-5xx-count
+      LogGroupName: !If [HasLogGroupName, !Ref LogGroupName, !ImportValue LogGroupName]
+      FilterPattern: '[ip, dash, user, date, tz, request, status_code=5*, bytes, ...]'
+      MetricTransformations:
+        - MetricNamespace: AutoRemediation/Nginx
+          MetricName: Nginx5xxCount
+          MetricValue: "1"
+          DefaultValue: 0
+
+  # ============================================================================
+  # 5. CloudWatch Dashboard (AutoRemediation-Dashboard)
+  # ============================================================================
+  AutoRemediationDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    DependsOn:
+      - AlarmNginxDown
+      - AlarmHighDisk
+      - AlarmHighCPU
+      - RuleAlarmNginxDown
+      - RuleAlarmHighDisk
+      - RuleAlarmHighCPU
+      - Nginx5xxMetricFilter
+    Properties:
+      DashboardName: AutoRemediation-Dashboard
+      DashboardBody: !Sub
+        - |
+          {
+            "widgets": [
+              {
+                "type": "alarm",
+                "x": 0,
+                "y": 0,
+                "width": 24,
+                "height": 3,
+                "properties": {
+                  "title": "Auto-Remediation CloudWatch Alarms Status",
+                  "alarms": [
+                    "arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:alarm-nginx-down",
+                    "arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:alarm-high-disk",
+                    "arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:alarm-high-cpu"
+                  ]
+                }
+              },
+              {
+                "type": "metric",
+                "x": 0,
+                "y": 3,
+                "width": 8,
+                "height": 6,
+                "properties": {
+                  "title": "EC2 CPU Utilization (%)",
+                  "view": "timeSeries",
+                  "stacked": false,
+                  "region": "${AWS::Region}",
+                  "period": 60,
+                  "stat": "Average",
+                  "metrics": [
+                    ["AWS/EC2", "CPUUtilization", "InstanceId", "${TargetInstanceId}"]
+                  ],
+                  "annotations": {
+                    "horizontal": [
+                      {
+                        "label": "High CPU Threshold (80%)",
+                        "value": 80,
+                        "color": "#d62728"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "metric",
+                "x": 8,
+                "y": 3,
+                "width": 8,
+                "height": 6,
+                "properties": {
+                  "title": "Root Disk Usage (%)",
+                  "view": "timeSeries",
+                  "stacked": false,
+                  "region": "${AWS::Region}",
+                  "period": 60,
+                  "stat": "Average",
+                  "metrics": [
+                    ["CWAgent", "disk_used_percent", "InstanceId", "${TargetInstanceId}"]
+                  ],
+                  "annotations": {
+                    "horizontal": [
+                      {
+                        "label": "High Disk Threshold (80%)",
+                        "value": 80,
+                        "color": "#ff7f0e"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "metric",
+                "x": 16,
+                "y": 3,
+                "width": 8,
+                "height": 6,
+                "properties": {
+                  "title": "Nginx Process Count (procstat)",
+                  "view": "timeSeries",
+                  "stacked": false,
+                  "region": "${AWS::Region}",
+                  "period": 60,
+                  "stat": "Minimum",
+                  "metrics": [
+                    ["CWAgent", "procstat_lookup_pid_count", "InstanceId", "${TargetInstanceId}"]
+                  ],
+                  "annotations": {
+                    "horizontal": [
+                      {
+                        "label": "Dead Service Threshold (< 1)",
+                        "value": 1,
+                        "color": "#d62728"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "metric",
+                "x": 0,
+                "y": 9,
+                "width": 12,
+                "height": 6,
+                "properties": {
+                  "title": "EventBridge Remediation Invocations & Failures",
+                  "view": "timeSeries",
+                  "stacked": false,
+                  "region": "${AWS::Region}",
+                  "period": 60,
+                  "stat": "Sum",
+                  "metrics": [
+                    ["AWS/Events", "Invocations", "RuleName", "rule-alarm-nginx-down"],
+                    ["AWS/Events", "FailedInvocations", "RuleName", "rule-alarm-nginx-down"],
+                    ["AWS/Events", "Invocations", "RuleName", "rule-alarm-high-disk"],
+                    ["AWS/Events", "FailedInvocations", "RuleName", "rule-alarm-high-disk"],
+                    ["AWS/Events", "Invocations", "RuleName", "rule-alarm-high-cpu"],
+                    ["AWS/Events", "FailedInvocations", "RuleName", "rule-alarm-high-cpu"]
+                  ]
+                }
+              },
+              {
+                "type": "metric",
+                "x": 12,
+                "y": 9,
+                "width": 12,
+                "height": 6,
+                "properties": {
+                  "title": "Nginx HTTP 5xx Count (Metric Filter)",
+                  "view": "timeSeries",
+                  "stacked": false,
+                  "region": "${AWS::Region}",
+                  "period": 60,
+                  "stat": "Sum",
+                  "metrics": [
+                    ["AutoRemediation/Nginx", "Nginx5xxCount"]
+                  ]
+                }
+              },
+              {
+                "type": "log",
+                "x": 0,
+                "y": 15,
+                "width": 24,
+                "height": 6,
+                "properties": {
+                  "title": "Recent Nginx Access & Error Logs",
+                  "region": "${AWS::Region}",
+                  "view": "table",
+                  "query": "SOURCE '${TargetLogGroupName}' | fields @timestamp, @logStream, @message | sort @timestamp desc | limit 25"
+                }
+              }
+            ]
+          }
+        - TargetInstanceId: !If [HasInstanceId, !Ref InstanceId, !ImportValue InstanceId]
+          TargetLogGroupName: !If [HasLogGroupName, !Ref LogGroupName, !ImportValue LogGroupName]
+
+Outputs:
+  DashboardName:
+    Description: "Name of the CloudWatch Dashboard"
+    Value: !Ref AutoRemediationDashboard
+  DashboardUrl:
+    Description: "Direct URL to AutoRemediation-Dashboard in AWS Console"
+    Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=AutoRemediation-Dashboard"
+  RestartServiceDocumentName:
+    Description: "SSM Automation Document name for dead nginx remediation"
+    Value: !Ref RestartServiceDocument
+  CleanDiskDocumentName:
+    Description: "SSM Automation Document name for high disk remediation"
+    Value: !Ref CleanDiskDocument
+  RebootEC2DocumentName:
+    Description: "SSM Automation Document name for high CPU remediation"
+    Value: !Ref RebootEC2Document
+  MetricFilterName:
+    Description: "CloudWatch Logs Metric Filter name for Nginx HTTP 5xx"
+    Value: nginx-5xx-count
