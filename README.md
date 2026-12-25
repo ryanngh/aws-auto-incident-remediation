@@ -177,12 +177,13 @@ aws-auto-incident-remediation/
     ├── ec2-agents-notes.md                            # Ghi chú SSM Agent & CloudWatch Agent (Tuần 1)
     ├── automation-flow-notes.md                       # Ghi chú luồng tự động hóa (Tuần 1)
     ├── week2-test-results.md                          # Kết quả test E2E & đo MTTD/MTTR (Tuần 2)
+    ├── week3-test-results.md                          # Kết quả tái dựng IaC, Dashboard & edge-case (Tuần 3)
     ├── security-hardening.md                          # Báo cáo kiểm chứng 5 lớp bảo mật & giới hạn Lab (Tuần 3)
-    ├── ai-usage-week1.md / ai-usage-week2.md          # Nhật ký sử dụng AI
+    ├── ai-usage-week1.md .. ai-usage-week3.md         # Nhật ký sử dụng AI
     └── worklogs/                                      # Worklog cá nhân & tổng hợp từng tuần
 ```
 
 ### Tài liệu theo tuần
 - **Tuần 1:** [Service Justification](docs/service-justification.md) · [EC2 Agents Notes](docs/ec2-agents-notes.md) · [Automation Flow Notes](docs/automation-flow-notes.md) · [Worklog Summary W1](docs/worklogs/week1-summary.md) · [AI Usage W1](docs/ai-usage-week1.md)
 - **Tuần 2:** [Week 2 Test Results (MTTD/MTTR)](docs/week2-test-results.md) · [Worklog Summary W2](docs/worklogs/week2-summary.md) · [AI Usage W2](docs/ai-usage-week2.md)
-- **Tuần 3:** [Architecture Diagram v2](docs/diagram/architecture.png) · [Security Hardening Report](docs/security-hardening.md) · [Stack 1 Template](infra/cloudformation/01-compute-security-storage.yaml) · [Stack 2 Template](infra/cloudformation/02-monitoring-automation.yaml) · [deploy.sh](infra/deploy.sh) · [cleanup.sh](infra/cleanup.sh)
+- **Tuần 3:** [Architecture Diagram v2](docs/diagram/architecture.png) · [Security Hardening Report](docs/security-hardening.md) · [Week 3 Test Results](docs/week3-test-results.md) · [Worklog Summary W3](docs/worklogs/week3-summary.md) · [AI Usage W3](docs/ai-usage-week3.md) · [Stack 1 Template](infra/cloudformation/01-compute-security-storage.yaml) · [Stack 2 Template](infra/cloudformation/02-monitoring-automation.yaml) · [deploy.sh](infra/deploy.sh) · [cleanup.sh](infra/cleanup.sh)

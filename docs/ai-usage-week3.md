@@ -9,7 +9,80 @@
 
 ## Phần 1: Sinh viên 1 - Nguyễn Hữu Huynh (`24110021`)
 
-*(SV1 tự điền)*
+### 1.1. Thiết kế & sửa lỗi CloudFormation Stack 1 (`infra/cloudformation/01-compute-security-storage.yaml`)
+
+**AI TOOL:** Google Gemini Helium (Medium)
+
+**PROMPT**
+
+> Đọc kế hoạch Tuần 3 và viết độc lập template `infra/cloudformation/01-compute-security-storage.yaml` gồm: Security Group least-privilege (In `80`, Out `443`, không SSH `22`), SSM Parameter Store `/auto-remediation/cwagent-config`, EC2 AL2023 ép IMDSv2 + EBS `8 GiB gp3` Encrypted + `UserData` tự cài `nginx` & CloudWatch Agent, S3 Bucket (BPA, SSE-S3, Policy ép HTTPS, Lifecycle `30` ngày), CloudWatch Log Group (`7` ngày), SNS Standard Topic + Policy ép HTTPS (cho phép `cloudwatch.amazonaws.com` & `LabRole`), và 4 Cross-Stack Exports. Sau đó sửa lỗi deploy `"SecurityGroupEgress cannot be specified without VpcId"`.
+
+**AI TẠO RA**
+
+- Khung template YAML CloudFormation (`AWSTemplateFormatVersion: "2010-09-09"`) tuân thủ AWS Learner Lab (không khai báo `AWS::IAM::Role` / `AWS::IAM::InstanceProfile`, tái sử dụng `LabInstanceProfile` & `LabRole`).
+- Thiết lập bảo mật chính: `MetadataOptions` (`HttpTokens: required`, `HttpPutResponseHopLimit: 1`), `BlockDeviceMappings` (`gp3`, `8 GiB`, `Encrypted: true`, `DeleteOnTermination: true`), dùng `${!aws:InstanceId}` trong `!Sub` của `CwAgentConfigParameter` để giữ nguyên biến cho CloudWatch Agent, vòng lặp retry 3 lần trong `UserData` khi kéo config từ SSM Parameter Store, và bổ sung tham số `VpcId` (`AWS::EC2::VPC::Id`) gắn vào `WebAppSecurityGroup`.
+
+```yaml
+VpcId:
+  Type: AWS::EC2::VPC::Id
+  Description: VPC ID where the Security Group and EC2 instance will be deployed.
+
+MetadataOptions:
+  HttpEndpoint: enabled
+  HttpTokens: required
+  HttpPutResponseHopLimit: 1
+BlockDeviceMappings:
+  - DeviceName: /dev/xvda
+    Ebs:
+      VolumeSize: 8
+      VolumeType: gp3
+      Encrypted: true
+      DeleteOnTermination: true
+```
+
+**SV ĐÃ SỬA/KIỂM CHỨNG**
+
+- Rà soát lại template và yêu cầu tinh gọn comment chỉ giữ các khối tiêu đề tài nguyên (1, 2, 3, 4, 4b, 5, 5b, 6); kiểm tra cảnh báo đỏ trên VS Code là báo giả do extension YAML mặc định chưa biết intrinsic tags (`!Ref`, `!Sub`, `!Equals`).
+- Dọn sạch tài nguyên thủ công Tuần 2 trên Lab `381492048733` (`us-east-1`), xóa file cũ trên CloudShell (`rm -f`) khi upload bản sửa `VpcId`, xóa stack `ROLLBACK_COMPLETE`, chạy `aws cloudformation validate-template` và deploy lại bằng Default VPC ID xác nhận `CREATE_COMPLETE` (`i-0ed5503d4f89fa746`, `commit b2e683e`).
+- Tự kiểm chứng thực tế trên AWS Console & SSM Session Manager đủ 5 lớp bảo mật (IMDSv1 `401` / IMDSv2 `200`, EBS `Encrypted: Yes`, S3 BPA `On` + `EnforceTLSOnly` + Lifecycle `30` ngày + HTTP trả `<Code>AccessDenied</Code>`, Tag Audit qua CLI, `git grep` secret scan = 0) và lưu tại [security-hardening.md](security-hardening.md) (`sv1-w3-01` đến `sv1-w3-06b`, commit `16c0b2c`).
+
+---
+
+### 1.2. Viết script test edge-case lỗi cấu hình `nginx` (`test-scripts/simulate-nginx-config-error.sh`) & đối chiếu nhánh `onFailure`
+
+**AI TOOL:** Google Gemini Helium (Medium)
+
+**PROMPT**
+
+> Viết script bash `test-scripts/simulate-nginx-config-error.sh` có 2 chế độ `apply` và `restore`: tạo file cấu hình lỗi cú pháp `/etc/nginx/conf.d/bad-test.conf` rồi dừng `nginx` để kiểm chứng nhánh `onFailure` (`NotifyFailure`) của runbook `restart-service`, và gỡ file lỗi khi kiểm thử xong.
+
+**AI TẠO RA**
+
+- Script bash (`set -euo pipefail`, UTF-8 không BOM, xuống dòng LF) tách 2 chế độ:
+  - `apply`: ghi chỉ thị sai cú pháp vào `/etc/nginx/conf.d/bad-test.conf`, chạy `sudo nginx -t || true` và `sudo systemctl stop nginx`.
+  - `restore`: xóa file `/etc/nginx/conf.d/bad-test.conf` và chạy `sudo nginx -t` xác nhận cú pháp hợp lệ.
+
+```bash
+case "$ACTION" in
+  apply)
+    sudo tee "$BAD_CONF" >/dev/null <<'EOF'
+this_is_not_a_valid_nginx_directive;
+EOF
+    sudo nginx -t || true
+    sudo systemctl stop nginx
+    ;;
+  restore)
+    sudo rm -f "$BAD_CONF"
+    sudo nginx -t
+    ;;
+esac
+```
+
+**SV ĐÃ SỬA/KIỂM CHỨNG**
+
+- Kiểm tra cú pháp bằng `bash -n`, triển khai Stack 2 (`auto-remediation-monitoring`) trên Lab `381492048733` (sau khi đồng bộ Export `${CoreStackName}-*` ở `commit 0b6c62d`), và chụp trực tiếp `AutoRemediation-Dashboard` live khi `nginx` dừng (`sv1-w3-07`, `sv1-w3-08`).
+- Chạy thực tế trong SSM Session Manager trên `i-0ed5503d4f89fa746` (`23/12/2026 08:53:31 UTC`), xác nhận `nginx -t` báo `unknown directive "this_is_not_a_valid_nginx_directive"`; kiểm tra chi tiết `Executed steps` của SSM Automation (lưu ý trạng thái tổng vẫn hiện `Success` khi `NotifyFailure` chạy xong nhờ `isEnd: true`), đối chiếu email `[FAILED]` và log `stderr` trên S3 (`sv1-w3-09`).
+- Gỡ file lỗi (`nginx: configuration file /etc/nginx/nginx.conf test is successful`), chạy lại `restart-service` xác nhận tự hồi phục, test `clean-disk` idempotent khi ổ đĩa đang sạch (`~23.3%`), đối chiếu CloudTrail Event History (`SendCommand` lúc `15:46`, `15:56`, `16:24`, `16:25`) và tạm tắt alarm action + Stop EC2 cuối buổi (`sv1-w3-10`, commit `cbd2819`).
 
 ---
 
@@ -33,8 +106,13 @@ Nginx5xxMetricFilter:
   Type: AWS::Logs::MetricFilter
   Properties:
     FilterName: nginx-5xx-count
-    LogGroupName: !If [HasLogGroupName, !Ref LogGroupName, Fn::ImportValue: !Sub "${CoreStackName}-LogGroupName"]
-    FilterPattern: '[ip, dash, user, date, tz, request, status_code=5*, bytes, ...]'
+    LogGroupName:
+      !If [
+        HasLogGroupName,
+        !Ref LogGroupName,
+        Fn::ImportValue: !Sub "${CoreStackName}-LogGroupName",
+      ]
+    FilterPattern: "[ip, dash, user, date, tz, request, status_code=5*, bytes, ...]"
     MetricTransformations:
       - MetricNamespace: AutoRemediation/Nginx
         MetricName: Nginx5xxCount
