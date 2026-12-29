@@ -15,27 +15,25 @@
 
 ## Phần 2: Sinh viên 2 - Lê Thị Hồng Thảo (`24110327`)
 
-### 2.1. Hỗ trợ rà soát bố cục báo cáo Word & cú pháp trường Mục lục / Danh mục tự động (`docs/report/Final_Report_24110021_24110327.docx`)
+### 2.1. Tra cứu cú pháp JMESPath `--query` của AWS CLI để kiểm chứng dọn dẹp tài nguyên trên CloudShell (`evidence/cost-cleanup/sv2-w4-cleanup-verify.png`)
 
 **AI TOOL:** Google Gemini
 
 **PROMPT**
 
-> Hướng dẫn cách thiết lập Mục lục tự động, Danh mục hình ảnh và Danh mục bảng có thể Ctrl+Click trong Microsoft Word (dùng Style `CaptionFigure`, `CaptionTable`), cách ngắt section để đánh số trang bắt đầu từ 1 tại Chương 1 và định dạng Tài liệu tham khảo chuẩn IEEE.
+> Cho câu lệnh AWS CLI ngắn gọn dùng `--query` lọc kiểm tra cùng lúc CloudFormation stacks, EC2 instances (`running`/`stopped`/`pending`), EBS volumes và S3 buckets thuộc dự án `auto-remediation` ở region `us-east-1` trên CloudShell.
 
 **AI TẠO RA**
 
-- Gợi ý sử dụng trường tự động Word (`TOC \h \z \t "CaptionFigure,1"` và `TOC \h \z \t "CaptionTable,1"`) kèm phím tắt `Ctrl + A` → `F9` để cập nhật lại số trang sau khi chỉnh sửa.
-- Gợi ý chèn Section Break (Next Page) trước Chương 1 và tắt footer ở các section trang bìa/mục lục để đánh số trang từ `1` tại Chương 1, cùng cách đặt hanging indent cho danh sách tài liệu tham khảo `[1]`–`[8]`.
+- Gợi ý ghép các lệnh `aws cloudformation list-stacks`, `aws ec2 describe-instances`, `aws ec2 describe-volumes` và `aws s3api list-buckets` với bộ lọc JMESPath `contains(Name, 'auto-remediation')` và `--output table`.
 
-```text
-TOC \o "1-3" \h \z \u
-TOC \h \z \t "CaptionFigure,1"
-TOC \h \z \t "CaptionTable,1"
+```bash
+aws cloudformation list-stacks --region us-east-1 \
+  --stack-status-filter CREATE_COMPLETE UPDATE_COMPLETE ROLLBACK_COMPLETE \
+  --query "StackSummaries[?contains(StackName,'auto-remediation')].{Name:StackName,Status:StackStatus}" --output table
 ```
 
 **SV ĐÃ SỬA/KIỂM CHỨNG**
 
-- Tự kiểm tra trực tiếp Cost Explorer (`$0.04` tháng 12/2026) và chạy lệnh CloudShell xác nhận `0` tài nguyên trên tài khoản Lab `452263576120`, tự xuất `docs/diagram/architecture.pdf` từ Draw.io.
-- Tự đối chiếu 100% số liệu thật từ Tuần 1–4 (`week2-test-results.md`, `week3-test-results.md`, ảnh chụp trong `evidence/week3/` và `evidence/cost-cleanup/`) để biên tập `docs/week4-final-test-analysis.md`, `docs/ai-usage-consolidated.md` và các chương SV2 trong `Final_Report_24110021_24110327.docx`.
-- Tự chỉnh sửa trang bìa HCM-UTE, kiểm tra font Times New Roman 13pt màu đen, giãn dòng 1.5, rút gọn nội dung súc tích và kiểm chứng Ctrl+Click + cập nhật số trang trực tiếp trên Microsoft Word.
+- Chạy trực tiếp bộ lệnh kèm `date -u` và `aws sts get-caller-identity` trên CloudShell tài khoản Lab `452263576120` lúc `Tue Dec 29 15:15:11 UTC 2026`, xác nhận kết quả trống (`0` stacks, `0` EC2, `0` EBS, `0` project S3 buckets) và chụp toàn màn hình lưu tại `evidence/cost-cleanup/sv2-w4-cleanup-verify.png`.
+- Toàn bộ phần kiểm tra Cost Explorer (`$0.04`), xuất `architecture.pdf`, tổng hợp `week4-final-test-analysis.md`, biên tập Báo cáo cuối kỳ và Worklog Tuần 4 đều do sinh viên tự đối chiếu số liệu thật và hoàn thiện.
