@@ -140,7 +140,7 @@ CloudFormation không thể xóa S3 bucket còn dữ liệu và không thể xó
 
 ---
 
-## 7. Cấu trúc thư mục & Danh mục tài liệu (Tuần 1 – Tuần 3)
+## 7. Cấu trúc thư mục & Danh mục tài liệu (Tuần 1 – Tuần 4)
 
 ```text
 aws-auto-incident-remediation/
@@ -169,21 +169,25 @@ aws-auto-incident-remediation/
 │   ├── week1/                                         # Minh chứng Tuần 1 (13 ảnh)
 │   ├── week2/                                         # Minh chứng Tuần 2 (28 ảnh)
 │   ├── week3/                                         # Minh chứng Tuần 3 (IaC, Security, Dashboard, Edge-case, Cleanup)
-│   ├── week4/                                         # Minh chứng Tuần 4
-│   └── cost-cleanup/                                  # Minh chứng chi phí & cleanup cuối kỳ
+│   ├── week4/                                         # Minh chứng Tuần 4 (Overall E2E & Security bổ sung)
+│   └── cost-cleanup/                                  # Minh chứng Cost Explorer & Cleanup 2 Lab (`sv2-w4-*`, `sv1-w4-*`)
 └── docs/
-    ├── diagram/                                       # architecture.drawio & architecture.png (v2)
+    ├── diagram/                                       # architecture.drawio, architecture.png & architecture.pdf (v2)
+    ├── report/                                        # Báo cáo cuối kỳ (`Final_Report_24110021_24110327.docx`)
     ├── service-justification.md                       # Phân tích lựa chọn dịch vụ AWS (Tuần 1)
     ├── ec2-agents-notes.md                            # Ghi chú SSM Agent & CloudWatch Agent (Tuần 1)
     ├── automation-flow-notes.md                       # Ghi chú luồng tự động hóa (Tuần 1)
     ├── week2-test-results.md                          # Kết quả test E2E & đo MTTD/MTTR (Tuần 2)
     ├── week3-test-results.md                          # Kết quả tái dựng IaC, Dashboard & edge-case (Tuần 3)
+    ├── week4-final-test-analysis.md                   # Tổng hợp & phân tích MTTD/MTTR, edge-case & Lab 2 Cost (Tuần 4)
     ├── security-hardening.md                          # Báo cáo kiểm chứng 5 lớp bảo mật & giới hạn Lab (Tuần 3)
-    ├── ai-usage-week1.md .. ai-usage-week3.md         # Nhật ký sử dụng AI
-    └── worklogs/                                      # Worklog cá nhân & tổng hợp từng tuần
+    ├── ai-usage-week1.md .. ai-usage-week4.md         # Nhật ký sử dụng AI từng tuần
+    ├── ai-usage-consolidated.md                       # Tổng hợp AI Usage Appendix B 4 tuần & Bảng đóng góp 76.0h
+    └── worklogs/                                      # Worklog cá nhân & tổng hợp từng tuần (Tuần 1 – Tuần 4)
 ```
 
 ### Tài liệu theo tuần
 - **Tuần 1:** [Service Justification](docs/service-justification.md) · [EC2 Agents Notes](docs/ec2-agents-notes.md) · [Automation Flow Notes](docs/automation-flow-notes.md) · [Worklog Summary W1](docs/worklogs/week1-summary.md) · [AI Usage W1](docs/ai-usage-week1.md)
 - **Tuần 2:** [Week 2 Test Results (MTTD/MTTR)](docs/week2-test-results.md) · [Worklog Summary W2](docs/worklogs/week2-summary.md) · [AI Usage W2](docs/ai-usage-week2.md)
 - **Tuần 3:** [Architecture Diagram v2](docs/diagram/architecture.png) · [Security Hardening Report](docs/security-hardening.md) · [Week 3 Test Results](docs/week3-test-results.md) · [Worklog Summary W3](docs/worklogs/week3-summary.md) · [AI Usage W3](docs/ai-usage-week3.md) · [Stack 1 Template](infra/cloudformation/01-compute-security-storage.yaml) · [Stack 2 Template](infra/cloudformation/02-monitoring-automation.yaml) · [deploy.sh](infra/deploy.sh) · [cleanup.sh](infra/cleanup.sh)
+- **Tuần 4:** [Final Test Analysis](docs/week4-final-test-analysis.md) · [Architecture PDF](docs/diagram/architecture.pdf) · [Final Report (DOCX)](docs/report/Final_Report_24110021_24110327.docx) · [Consolidated AI Usage (4 Weeks)](docs/ai-usage-consolidated.md) · [Worklog Summary W4](docs/worklogs/week4-summary.md) · [AI Usage W4](docs/ai-usage-week4.md) · [Lab 2 Cost](evidence/cost-cleanup/sv2-w4-cost-lab2.png) · [Lab 2 Cleanup](evidence/cost-cleanup/sv2-w4-cleanup-verify.png)
