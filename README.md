@@ -6,7 +6,6 @@
 > **Thành viên nhóm:**
 > - **SV1:** `Nguyễn Hữu Huynh` – `24110021` *(AWS Learner Lab `381492048733`, `us-east-1`)*
 > - **SV2:** `Lê Thị Hồng Thảo` – `24110327` *(AWS Learner Lab `452263576120`, `us-east-1`)*
-> **Video Demo (Live AWS, ≤ 10 phút):** https://youtu.be/0aHu6HDGoCI  
 > **Video Demo:** [Xem Video Demo trên YouTube (live AWS)](https://youtu.be/0aHu6HDGoCI) — `https://youtu.be/0aHu6HDGoCI`
 
 ---
@@ -175,7 +174,7 @@ aws-auto-incident-remediation/
 │   └── cost-cleanup/                                  # Minh chứng Cost Explorer & Cleanup Lab 2 (sv2-w4-*)
 └── docs/
     ├── diagram/                                       # architecture.drawio, architecture.png & architecture.pdf (v2)
-    ├── report/                                        # Báo cáo cuối kỳ (`P653_24110021_24110327_Final_Report.docx`)
+    ├── report/                                        # Báo cáo cuối kỳ (`P653_24110021_24110327_Final_Report.docx` & `.pdf`)
     ├── service-justification.md                       # Phân tích lựa chọn dịch vụ AWS (Tuần 1)
     ├── ec2-agents-notes.md                            # Ghi chú SSM Agent & CloudWatch Agent (Tuần 1)
     ├── automation-flow-notes.md                       # Ghi chú luồng tự động hóa (Tuần 1)
@@ -193,4 +192,4 @@ aws-auto-incident-remediation/
 - **Tuần 1:** [Service Justification](docs/service-justification.md) · [EC2 Agents Notes](docs/ec2-agents-notes.md) · [Automation Flow Notes](docs/automation-flow-notes.md) · [Worklog Summary W1](docs/worklogs/week1-summary.md) · [AI Usage W1](docs/ai-usage-week1.md)
 - **Tuần 2:** [Week 2 Test Results (MTTD/MTTR)](docs/week2-test-results.md) · [Worklog Summary W2](docs/worklogs/week2-summary.md) · [AI Usage W2](docs/ai-usage-week2.md)
 - **Tuần 3:** [Architecture Diagram v2](docs/diagram/architecture.png) · [Security Hardening Report](docs/security-hardening.md) · [Week 3 Test Results](docs/week3-test-results.md) · [Worklog Summary W3](docs/worklogs/week3-summary.md) · [AI Usage W3](docs/ai-usage-week3.md) · [Stack 1 Template](infra/cloudformation/01-compute-security-storage.yaml) · [Stack 2 Template](infra/cloudformation/02-monitoring-automation.yaml) · [deploy.sh](infra/deploy.sh) · [cleanup.sh](infra/cleanup.sh)
-- **Tuần 4:** [Final Test Analysis](docs/week4-final-test-analysis.md) · [Cost Optimization Report](docs/cost-optimization-report.md) · [Architecture PDF](docs/diagram/architecture.pdf) · [Final Report (DOCX)](docs/report/P653_24110021_24110327_Final_Report.docx) · [Consolidated AI Usage (4 Weeks)](docs/ai-usage-consolidated.md) · [Worklog W4 SV1](docs/worklogs/week4-sv1.md) · [Worklog Summary W4](docs/worklogs/week4-summary.md) · [AI Usage W4](docs/ai-usage-week4.md) · [Lab 1 Cost](evidence/week4/sv1-w4-cost-by-service.png) · [Lab 1 Cleanup](evidence/week4/sv1-w4-cleanup-verify.png) · [Lab 2 Cost](evidence/cost-cleanup/sv2-w4-cost-lab2.png) · [Lab 2 Cleanup](evidence/cost-cleanup/sv2-w4-cleanup-verify.png) · [Demo Video (YouTube)](https://youtu.be/0aHu6HDGoCI)
+- **Tuần 4:** [Final Test Analysis](docs/week4-final-test-analysis.md) · [Cost Optimization Report](docs/cost-optimization-report.md) · [Architecture PDF](docs/diagram/architecture.pdf) · [Final Report (DOCX)](docs/report/P653_24110021_24110327_Final_Report.docx) · [Final Report (PDF)](docs/report/P653_24110021_24110327_Final_Report.pdf) · [Consolidated AI Usage (4 Weeks)](docs/ai-usage-consolidated.md) · [Worklog W4 SV1](docs/worklogs/week4-sv1.md) · [Worklog Summary W4](docs/worklogs/week4-summary.md) · [AI Usage W4](docs/ai-usage-week4.md) · [Lab 1 Cost](evidence/week4/sv1-w4-cost-by-service.png) · [Lab 1 Cleanup](evidence/week4/sv1-w4-cleanup-verify.png) · [Lab 2 Cost](evidence/cost-cleanup/sv2-w4-cost-lab2.png) · [Lab 2 Cleanup](evidence/cost-cleanup/sv2-w4-cleanup-verify.png) · [Demo Video (YouTube)](https://youtu.be/0aHu6HDGoCI)
