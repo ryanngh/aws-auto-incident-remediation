@@ -12,7 +12,7 @@
 
 ## 1. Bảng tổng hợp Khai báo Sử dụng AI (Appendix B – 4 tuần)
 
-*(Chi tiết prompt, đoạn mã gợi ý và quá trình kiểm chứng từng tuần được lưu tại [ai-usage-week1.md](ai-usage-week1.md), [ai-usage-week2.md](ai-usage-week2.md), [ai-usage-week3.md](ai-usage-week3.md) và `ai-usage-week4.md`.)*
+*(Chi tiết prompt, đoạn mã gợi ý và quá trình kiểm chứng từng tuần được lưu tại [ai-usage-week1.md](ai-usage-week1.md), [ai-usage-week2.md](ai-usage-week2.md), [ai-usage-week3.md](ai-usage-week3.md) và [ai-usage-week4.md](ai-usage-week4.md).)*
 
 | Tuần | Thành viên | Hạng mục công việc | Công cụ AI | Nội dung đã hỏi / nhờ hỗ trợ | Cách sinh viên kiểm chứng & điều chỉnh trên AWS thật |
 | :-: | :--- | :--- | :--- | :--- | :--- |
@@ -28,7 +28,7 @@
 | **3** | SV2 (`24110327`) | Tra cứu cú pháp `MetricFilter` & `DashboardBody` (Stack 2) | Google Gemini | Tham khảo cú pháp `AWS::Logs::MetricFilter` (lọc `5xx`) và `!Sub` + `Fn::ImportValue` trong `AWS::CloudWatch::Dashboard` | Tự ghép 3 Runbooks, 3 Alarms, 3 Rules từ Tuần 2 vào `02-monitoring-automation.yaml`, đồng bộ `CoreStackName` với SV1 (`0b6c62d`), tự chạy `validate-template` PASS cả 2 Stack trên CloudShell (`sv2-w3-01`, `89bfa23`, `4e933a4`) |
 | **3** | SV2 (`24110327`) | Tham khảo lấy Default VPC & làm rỗng S3 trong `deploy.sh`/`cleanup.sh` | Google Gemini | Tham khảo lệnh lấy Default VPC ID và thứ tự làm rỗng S3 + xóa Stack 2 → Stack 1 tránh `DELETE_FAILED` | Tự hoàn thiện `infra/deploy.sh` & `infra/cleanup.sh`, chạy tái dựng sạch 100% trên Lab `452263576120`, test `reboot-ec2` sai `InstanceId` (`b10e8609-...`, nhận email `[FAILED]`), chạy `cleanup.sh` đạt `DELETE_COMPLETE` (`sv2-w3-02` → `sv2-w3-05`, `5ca7f52`) |
 | **4** | SV2 (`24110327`) | Cost/Cleanup Lab 2, phân tích MTTD/MTTR, Báo cáo cuối kỳ & Worklogs | No AI used | Không sử dụng AI trong Tuần 4 | Tự kiểm tra Cost Explorer (`$0.04`), xác nhận `0` tài nguyên trên CloudShell Lab `452263576120`, tự đối chiếu số liệu thật và hoàn thiện Báo cáo cuối kỳ, Worklog & `README.md` |
-| **4** | SV1 (`24110021`) | *(Cập nhật sau khi SV1 hoàn tất Task 1.4)* | *(SV1 điền)* | *(SV1 điền nếu sử dụng AI ở Tuần 4)* | *(SV1 điền quá trình kiểm chứng trên Lab `381492048733`)* |
+| **4** | SV1 (`24110021`) | Xử lý hiển thị AWS Cost Explorer (`-$0.00` → `$1.42`) | ChatGPT | Hỏi lý do Cost Explorer hiển thị `-$0.00` dù thanh budget Learner Lab báo `~$1.4` và cách lọc `Charge type: Usage` | Tự thao tác bật bộ lọc `More filters` → `Charge type` → `Usage` trên AWS Console Lab `381492048733`, đối chiếu khớp tổng `$1.42` và chụp toàn màn hình 2 ảnh minh chứng (`sv1-w4-cost-by-service.png`, `sv1-w4-cost-by-tag.png`) |
 
 ---
 

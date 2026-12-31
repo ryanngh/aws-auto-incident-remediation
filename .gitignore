@@ -36,3 +36,6 @@ desktop.ini
 .vscode/
 .idea/
 *.swp
+~$*.docx
+~$*.xlsx
+~$*.pptx
